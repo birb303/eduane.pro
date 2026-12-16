@@ -1,86 +1,72 @@
-document.addEventListener("DOMContentLoaded", function () {
-  const systemContainer = document.querySelector(".system-container");
-  const systemSection = document.querySelector("#System");
+(function () {
+  "use strict";
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (entries[0].isIntersecting) {
-        window.addEventListener("scroll", onScroll);
-        onScroll();
-      } else {
-        window.removeEventListener("scroll", onScroll);
-      }
-    },
-    { threshold: 0.1 }
-  );
+  /* ---------- Header: solid background once the page scrolls ---------- */
+  const header = document.querySelector(".site-header");
 
-  observer.observe(systemSection);
+  /* ---------- Mobile navigation ---------- */
+  const toggle = document.querySelector(".nav-toggle");
+  const nav = document.getElementById("site-nav");
 
-  function onScroll() {
-    const sectionTop = systemSection.offsetTop;
-    const sectionHeight = systemSection.offsetHeight;
-    const scrollTop = window.scrollY;
-    const windowHeight = window.innerHeight;
-    const buffer = windowHeight / 10;
-    const scrollProgress = Math.min(
-      Math.max(
-        (scrollTop + windowHeight - sectionTop + buffer) /
-          (sectionHeight + windowHeight),
-        0
-      ),
-      1
-    );
-
-    systemContainer.style.setProperty(
-      "--scroll-percentage",
-      `${scrollProgress * 100}%`
-    );
+  function setNav(open) {
+    toggle.setAttribute("aria-expanded", String(open));
+    nav.classList.toggle("is-open", open);
   }
 
-  document.querySelectorAll('a[href^="System"]').forEach((anchor) => {
-    anchor.addEventListener("click", function (e) {
-      const targetId = this.getAttribute("href").substring(1);
-      const targetElement = document.getElementById(targetId);
+  if (toggle && nav) {
+    toggle.addEventListener("click", function () {
+      setNav(toggle.getAttribute("aria-expanded") !== "true");
+    });
 
-      if (targetElement) {
-        e.preventDefault();
-        window.scrollTo({
-          top: targetElement.offsetTop,
-          behavior: "smooth",
-        });
+    nav.addEventListener("click", function (e) {
+      if (e.target.closest("a")) setNav(false);
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("is-open")) {
+        setNav(false);
+        toggle.focus();
       }
     });
-  });
-});
 
-var swiper = new Swiper(".slide-content", {
-  slidesPerView: 3,
-  spaceBetween: 25,
-  loop: true,
-  centerSlide: "true",
-  fade: "true",
-  grabCursor: "true",
-  pagination: {
-    el: ".swiper-pagination",
-    clickable: true,
-    dynamicBullets: true,
-  },
-  navigation: {
-    nextEl: ".swiper-button-next",
-    prevEl: ".swiper-button-prev",
-  },
+    window.matchMedia("(min-width: 761px)").addEventListener("change", function (mq) {
+      if (mq.matches) setNav(false);
+    });
+  }
 
-  breakpoints: {
-    0: {
-      slidesPerView: 1,
-    },
-    700: {
-      slidesPerView: 2,
-      spaceBetween: 25,
-    },
-    950: {
-      slidesPerView: 3,
-      spaceBetween: 25,
-    },
-  },
-});
+  /* ---------- System timeline: the playhead follows the scroll ---------- */
+  const steps = document.querySelector(".steps");
+  const items = steps ? Array.from(steps.querySelectorAll(".step")) : [];
+
+  let ticking = false;
+
+  function update() {
+    ticking = false;
+
+    if (header) header.classList.toggle("is-scrolled", window.scrollY > 8);
+
+    if (!steps) return;
+    const rect = steps.getBoundingClientRect();
+    const playhead = window.innerHeight * 0.6;
+    const progress = Math.min(Math.max((playhead - rect.top) / rect.height, 0), 1);
+    const reached = progress * rect.height;
+
+    steps.style.setProperty("--progress", progress.toFixed(4));
+    items.forEach(function (item) {
+      const dot = item.querySelector(".step-dot");
+      const dotY = item.offsetTop + (dot ? dot.offsetTop + dot.offsetHeight / 2 : 0);
+      item.classList.toggle("is-active", reached >= dotY);
+    });
+  }
+
+  function requestUpdate() {
+    if (!ticking) {
+      ticking = true;
+      window.requestAnimationFrame(update);
+    }
+  }
+
+  window.addEventListener("scroll", requestUpdate, { passive: true });
+  window.addEventListener("resize", requestUpdate);
+  update();
+})();
